@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spellbook — Contract Defects</title>
+<style>
+  /* ---------------------------------------------------------------
+     This file is fully self-contained — no external scripts or fonts.
+     To use the real Spellbook brand fonts, drop the woff2 files next to
+     this file and uncomment the @font-face blocks below.
+     ----------------------------------------------------------------
+     @font-face{font-family:'Arizona Mix';src:url('ABCArizonaMix-Light.woff2') format('woff2');font-weight:300;font-display:swap;}
+     @font-face{font-family:'Soehne';src:url('Soehne-Buch.woff2') format('woff2');font-weight:400;font-display:swap;}
+     @font-face{font-family:'Soehne';src:url('Soehne-Kraftig.woff2') format('woff2');font-weight:600;font-display:swap;}
+  --------------------------------------------------------------- */
+  :root{
+    --bg:#121719;            /* Obsidian */
+    --panel:#151b1d;
+    --elev:#1b2225;
+    --line:#262e30;
+    --line-soft:#1c2325;
+    --txt:#ffffff;
+    --txt-dim:rgba(255,255,255,0.65);
+    --txt-faint:rgba(255,255,255,0.40);
+    --grey:#708895;
+    --accent:#f94d1e;        /* brand red — "Review" */
+    --radius:7px;
+    --serif:'Arizona Mix','ABC Arizona Mix',Georgia,'Times New Roman',serif;
+    --sans:'Soehne','Söhne',-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow:hidden;}
+  .mono{font-variant-numeric:tabular-nums lining-nums;font-feature-settings:'tnum' 1,'lnum' 1;letter-spacing:0;}
+  .app{display:flex;height:100vh;width:100vw;}
+
+  .sidebar{width:316px;min-width:316px;height:100%;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:24px 22px 32px;display:flex;flex-direction:column;gap:24px;}
+  .sidebar::-webkit-scrollbar{width:8px;}
+  .sidebar::-webkit-scrollbar-thumb{background:#2a3336;border-radius:4px;}
+
+  .brandbar{display:flex;align-items:center;gap:9px;margin-bottom:14px;}
+  .mark{width:9px;height:9px;border-radius:2px;background:var(--accent);flex:none;}
+  .eyebrow{font-size:10.5px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--txt-dim);}
+  .title{font-family:var(--serif);font-weight:300;font-size:27px;line-height:1.2;letter-spacing:-0.03em;color:var(--txt);}
+  .meta{font-size:12px;color:var(--txt-dim);line-height:1.55;margin-top:11px;}
+
+  .tabs{display:flex;gap:6px;background:#1a2123;padding:4px;border-radius:9px;}
+  .tab{flex:1;border:none;cursor:pointer;background:transparent;color:var(--txt-dim);font-family:inherit;font-size:12.5px;font-weight:600;padding:8px 6px;border-radius:6px;transition:all .18s ease;}
+  .tab:hover{color:var(--txt);}
+  .tab.active{background:#2a3336;color:var(--txt);}
+  .section-label{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--grey);margin-bottom:11px;}
+  .section-sub{font-size:10px;color:var(--txt-faint);font-weight:400;text-transform:none;letter-spacing:0;margin-left:6px;}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;}
+  .stat .v{font-size:24px;font-weight:600;line-height:1;letter-spacing:-0.01em;}
+  .stat .v.accent{color:var(--accent);}
+  .stat .k{font-size:11px;color:var(--txt-dim);margin-top:6px;line-height:1.3;}
+
+  #hist svg{display:block;width:100%;height:auto;}
+  .hbar{transition:opacity .15s ease;cursor:default;}
+  .hbar:hover{opacity:.78;}
+  .hlab{fill:var(--txt-faint);font-size:8px;font-family:var(--sans);}
+
+  .bd-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;cursor:default;}
+  .bd-sq{width:11px;height:11px;border-radius:2px;flex:none;}
+  .bd-name{font-size:12px;color:var(--txt);width:120px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bd-track{flex:1;height:6px;background:#1c2325;border-radius:3px;overflow:hidden;}
+  .bd-fill{height:100%;border-radius:3px;}
+  .bd-val{font-size:11.5px;color:var(--txt-dim);width:42px;text-align:right;flex:none;}
+
+  .cat-blocklabel{display:flex;justify-content:space-between;font-size:11px;color:var(--txt-dim);margin:0 0 6px;}
+  .cat-blocklabel b{color:var(--txt);font-weight:600;}
+  .catbar{display:flex;height:17px;width:100%;border-radius:4px;overflow:hidden;margin-bottom:14px;background:#1c2325;}
+  .catseg{flex-grow:0;flex-shrink:0;min-width:2px;cursor:default;transition:filter .15s ease;}
+  .catseg:hover{filter:brightness(1.22);}
+  .cat-legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:4px;}
+  .cat-leg{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--txt-dim);}
+  .cat-leg .d{width:9px;height:9px;border-radius:2px;flex:none;}
+  .cat-take{font-size:11.5px;color:var(--txt-dim);line-height:1.6;margin-top:14px;padding-top:13px;border-top:1px solid var(--line-soft);}
+  .cat-take b{color:var(--txt);font-weight:600;}
+
+  .cohort{border:1px solid var(--line);border-radius:var(--radius);padding:15px;background:var(--elev);}
+  .cohort-row{display:flex;align-items:baseline;justify-content:space-between;padding:8px 0;}
+  .cohort-row + .cohort-row{border-top:1px solid var(--line-soft);}
+  .cohort-name{display:flex;align-items:center;gap:9px;font-size:12.5px;}
+  .cohort-dot{width:9px;height:9px;border-radius:50%;flex:none;}
+  .cohort-sub{font-size:10.5px;color:var(--txt-faint);}
+  .cohort-big{font-size:18px;font-weight:600;letter-spacing:-0.01em;}
+  .cohort-take{font-size:11.5px;color:var(--txt-dim);line-height:1.55;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft);}
+  .cohort-take b{color:var(--txt);font-weight:600;}
+
+  .legend-bar{height:11px;border-radius:3px;margin:3px 0 6px;}
+  .legend-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--txt-dim);}
+  .note{font-size:11px;color:var(--txt-faint);line-height:1.55;margin-top:14px;}
+
+  .main{flex:1;height:100%;display:flex;flex-direction:column;min-width:0;}
+  .controls{min-height:54px;flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 20px;border-bottom:1px solid var(--line);}
+  .ctrl-group{display:flex;align-items:center;gap:9px;}
+  .controls .lbl{font-size:11.5px;color:var(--txt-dim);}
+  .seg{display:flex;gap:4px;background:#1a2123;padding:3px;border-radius:8px;}
+  .seg button{border:none;cursor:pointer;background:transparent;color:var(--txt-dim);font-family:inherit;font-size:12px;font-weight:500;padding:6px 12px;border-radius:5px;transition:all .15s ease;white-space:nowrap;}
+  .seg button:hover{color:var(--txt);}
+  .seg button.active{background:#2a3336;color:var(--txt);}
+  .controls .spacer{flex:1;}
+  .controls .hint{font-size:11px;color:var(--txt-faint);white-space:nowrap;}
+  .readbar{flex:none;padding:9px 20px;font-size:11.5px;line-height:1.45;color:var(--txt-dim);border-bottom:1px solid var(--line-soft);}
+  .readbar b{color:var(--txt);font-weight:600;}
+  .viewport{flex:1;position:relative;min-height:0;}
+
+  #treemap{position:absolute;inset:0;}
+  .cell{position:absolute;overflow:hidden;cursor:default;border-radius:2px;padding:8px 10px;color:rgba(255,255,255,0.96);text-shadow:0 1px 2px rgba(0,0,0,.4);transition:left .55s cubic-bezier(.4,0,.2,1),top .55s cubic-bezier(.4,0,.2,1),width .55s cubic-bezier(.4,0,.2,1),height .55s cubic-bezier(.4,0,.2,1),opacity .4s ease,box-shadow .15s ease;box-shadow:inset 0 0 0 1px rgba(18,23,25,.55);}
+  .cell:hover{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6);z-index:5;}
+  .cell.dim{opacity:.24;}
+  .cell.hl{box-shadow:inset 0 0 0 2px rgba(255,255,255,.9);z-index:6;}
+  .cell .c-name{font-size:13px;font-weight:600;line-height:1.16;letter-spacing:-0.005em;}
+  .cell .c-m1{font-size:11px;font-weight:600;margin-top:5px;opacity:.9;}
+  .cell .c-m2{font-size:11px;margin-top:2px;opacity:.68;}
+
+  #scatter{position:absolute;inset:0;display:none;}
+  #scatter svg{display:block;width:100%;height:100%;}
+  .axis-line{stroke:#2c3739;stroke-width:1;}
+  .grid-line{stroke:var(--line-soft);stroke-width:1;}
+  .ref-line{stroke:#3b4a50;stroke-width:1;stroke-dasharray:3 4;}
+  .tick-txt{fill:var(--txt-dim);font-size:11px;}
+  .axis-title{fill:var(--txt-dim);font-size:12px;font-weight:500;}
+  .pt-label{fill:rgba(255,255,255,.86);font-size:10px;pointer-events:none;}
+  .pt-c{cursor:default;}
+  .pt-c:hover{stroke:#fff !important;stroke-width:2 !important;}
+
+  #tip{position:fixed;pointer-events:none;z-index:50;opacity:0;transform:translateY(4px);transition:opacity .12s ease;background:var(--elev);border:1px solid #2e3a3d;border-radius:8px;padding:12px 14px;min-width:172px;max-width:250px;box-shadow:0 10px 30px rgba(0,0,0,.6);}
+  #tip .t-name{font-size:13px;font-weight:600;margin-bottom:9px;display:flex;align-items:center;gap:8px;line-height:1.2;}
+  #tip .t-dot{width:9px;height:9px;border-radius:2px;flex:none;}
+  #tip .t-line{display:flex;justify-content:space-between;gap:18px;font-size:11.5px;padding:2.5px 0;color:var(--txt-dim);}
+  #tip .t-line b{color:var(--txt);font-weight:600;}
+  #tip .t-line.crit b{color:#ff6a40;}
+
+  @media (max-width:860px){
+    body{overflow:auto;}
+    .app{flex-direction:column;height:auto;}
+    .sidebar{width:100%;min-width:0;border-right:none;border-bottom:1px solid var(--line);height:auto;}
+    .main{height:90vh;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <div class="brandbar"><span class="mark"></span><span class="eyebrow">Spellbook · Contract Review</span></div>
+      <div class="title">Contract Defects</div>
+      <div class="meta"><span id="meta-line1"></span><br><span id="meta-count"></span> contracts reviewed</div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-view="treemap">Treemap</button>
+      <button class="tab" data-view="scatter">Risk map</button>
+    </div>
+
+    <div><div class="section-label">Overview</div><div class="stat-grid" id="stat-grid"></div></div>
+
+    <div>
+      <div class="section-label">Issues per contract<span class="section-sub">all 2,939 contracts</span></div>
+      <div id="hist"></div>
+    </div>
+
+    <div><div class="section-label" id="bd-label"></div><div id="breakdown"></div></div>
+
+    <div>
+      <div class="section-label">Signal vs. noise<span class="section-sub">by issue type</span></div>
+      <div class="cat-blocklabel"><span>All findings</span><b id="cat-total-a"></b></div>
+      <div class="catbar" id="catbar-a"></div>
+      <div class="cat-blocklabel"><span>Critical issues</span><b id="cat-total-b"></b></div>
+      <div class="catbar" id="catbar-b"></div>
+      <div class="cat-legend" id="cat-legend"></div>
+      <div class="cat-take" id="cat-take"></div>
+    </div>
+
+    <div><div class="section-label">Top 100 vs. the rest</div><div class="cohort" id="cohort"></div></div>
+
+    <div>
+      <div class="section-label">Critical-defect rate</div>
+      <div class="legend-bar" id="legend-bar"></div>
+      <div class="legend-scale"><span id="legend-lo"></span><span id="legend-hi"></span></div>
+      <div class="note">Issues per contract can exceed 100% — one contract often has several issues. "Critical" = highest-severity defects. The color scale rescales to the current grouping.</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="controls">
+      <div class="ctrl-group"><span class="lbl">Group:</span>
+        <div class="seg" id="group-seg">
+          <button data-group="type" class="active">Contract type</button>
+          <button data-group="industry">Industry</button>
+        </div>
+      </div>
+      <div class="ctrl-group"><span class="lbl">Size:</span>
+        <div class="seg" id="size-seg">
+          <button data-size="contracts" class="active">Contracts</button>
+          <button data-size="issues">Issues</button>
+          <button data-size="critical">Critical</button>
+        </div>
+      </div>
+      <span class="spacer"></span>
+      <span class="hint" id="view-hint">Hover for details</span>
+    </div>
+    <div class="readbar" id="readbar"></div>
+    <div class="viewport" id="viewport">
+      <div id="treemap"></div>
+      <div id="scatter"></div>
+    </div>
+  </main>
+</div>
+<div id="tip"></div>
+
+<script>
+"use strict";
+/* ----------------------------- Data ----------------------------- */
+var INDUSTRY=[
+  {name:"Media, Telecom & Travel",contracts:130,issues:161,critical:9},
+  {name:"Retail & Consumer",contracts:286,issues:352,critical:16},
+  {name:"Insurance & Real Estate",contracts:188,issues:253,critical:8},
+  {name:"Energy & Utilities",contracts:251,issues:254,critical:9},
+  {name:"Industrial & Aerospace",contracts:419,issues:502,critical:13},
+  {name:"Financial Services",contracts:338,issues:325,critical:9},
+  {name:"Big Tech",contracts:444,issues:604,critical:11},
+  {name:"CPG & Food",contracts:230,issues:294,critical:5},
+  {name:"Auto & Transport",contracts:101,issues:122,critical:2},
+  {name:"Healthcare & Pharma",contracts:552,issues:684,critical:8}
+];
+var CONTRACT_TYPE=[
+  {name:"Credit Agreement",contracts:365,issues:484,critical:10},
+  {name:"Indenture",contracts:638,issues:483,critical:9},
+  {name:"Employment Agreement",contracts:349,issues:454,critical:16},
+  {name:"Equity Award Agreement",contracts:371,issues:354,critical:5},
+  {name:"Merger Agreement",contracts:223,issues:253,critical:4},
+  {name:"Separation Agreement",contracts:145,issues:188,critical:2},
+  {name:"Securities Purchase Agreement",contracts:108,issues:170,critical:5},
+  {name:"Master Services Agreement",contracts:109,issues:164,critical:6},
+  {name:"Asset Purchase Agreement",contracts:69,issues:127,critical:8},
+  {name:"Stock Purchase Agreement",contracts:73,issues:125,critical:9},
+  {name:"License Agreement",contracts:64,issues:113,critical:1},
+  {name:"Distribution Agreement",contracts:86,issues:110,critical:2},
+  {name:"Severance Agreement",contracts:46,issues:79,critical:1},
+  {name:"Lease Agreement",contracts:30,issues:76,critical:2},
+  {name:"Loan Agreement",contracts:42,issues:74,critical:3},
+  {name:"Retention Agreement",contracts:39,issues:58,critical:0},
+  {name:"Indemnification Agreement",contracts:41,issues:46,critical:0},
+  {name:"Supply Agreement",contracts:29,issues:44,critical:1},
+  {name:"Consulting Agreement",contracts:28,issues:41,critical:1},
+  {name:"Equity Purchase Agreement",contracts:21,issues:32,critical:2},
+  {name:"Note Purchase Agreement",contracts:18,issues:22,critical:2},
+  {name:"Contribution Agreement",contracts:13,issues:21,critical:1},
+  {name:"Partnership Agreement",contracts:19,issues:13,critical:0},
+  {name:"Collaboration Agreement",contracts:9,issues:13,critical:0},
+  {name:"Joint Venture Agreement",contracts:4,issues:7,critical:0}
+];
+[INDUSTRY,CONTRACT_TYPE].forEach(function(arr){arr.forEach(function(d){d.ipc=d.issues/d.contracts;d.cpc=d.critical/d.contracts;});});
+
+var COHORTS=[
+  {name:"Top 100",contracts:1371,issues:1285,critical:24},
+  {name:"Rest",contracts:1568,issues:2266,critical:66}
+];
+COHORTS.forEach(function(d){d.ipc=d.issues/d.contracts;d.cpc=d.critical/d.contracts;});
+
+var T={contracts:0,issues:0,critical:0};
+INDUSTRY.forEach(function(d){T.contracts+=d.contracts;T.issues+=d.issues;T.critical+=d.critical;});
+T.ipc=T.issues/T.contracts; T.cpc=T.critical/T.contracts;
+
+var CATEGORIES=[
+  {key:"GRAMMAR_TYPO",name:"Grammar / typo",issues:2516,critical:5},
+  {key:"SUBSTANTIVE",name:"Substantive",issues:518,critical:65},
+  {key:"UNDEFINED_TERM",name:"Undefined term",issues:192,critical:8},
+  {key:"BROKEN_CROSS_REF",name:"Broken cross-ref",issues:171,critical:4},
+  {key:"INCONSISTENCY",name:"Inconsistency",issues:132,critical:7},
+  {key:"BROKEN_DEFINITION",name:"Broken definition",issues:22,critical:1}
+];
+CATEGORIES.forEach(function(c){c.share=c.issues/T.issues;c.critShare=c.critical/T.critical;});
+var CAT_COLORS={GRAMMAR_TYPO:"#647782",SUBSTANTIVE:"#f94d1e",UNDEFINED_TERM:"#8b9aa1",BROKEN_CROSS_REF:"#4a565d",INCONSISTENCY:"#a6b4ba",BROKEN_DEFINITION:"#36403f"};
+
+var DIST=[
+  {n:0,contracts:1175},{n:1,contracts:799},{n:2,contracts:489},{n:3,contracts:262},
+  {n:4,contracts:128},{n:5,contracts:54},{n:6,contracts:22},{n:7,contracts:7},
+  {n:8,contracts:2},{n:9,contracts:1}
+];
+DIST.forEach(function(d){d.pct=d.contracts/T.contracts;});
+
+/* --------------------------- Helpers ----------------------------- */
+function fI(n){return n.toLocaleString('en-US');}
+function fP(x){return (x*100).toFixed(1)+'%';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function maxOf(a,f){return a.reduce(function(m,d){var v=f(d);return v>m?v:m;},-Infinity);}
+function minOf(a,f){return a.reduce(function(m,d){var v=f(d);return v<m?v:m;},Infinity);}
+
+/* color: warm-grey -> brand red */
+function hx(h){h=h.replace('#','');return {r:parseInt(h.slice(0,2),16),g:parseInt(h.slice(2,4),16),b:parseInt(h.slice(4,6),16)};}
+/* warm-grey (calm, low rate) -> brand red (high rate, "Review") */
+var HEAT_HEX=["#3a3633","#5e3d31","#8c4327","#cf471f","#f94d1e"];
+var HEAT=HEAT_HEX.map(hx);
+function heat(t){t=t<0?0:(t>1?1:t);var n=HEAT.length-1;var seg=t*n;var i=Math.floor(seg);if(i>=n)i=n-1;var f=seg-i,a=HEAT[i],b=HEAT[i+1];return 'rgb('+Math.round(a.r+(b.r-a.r)*f)+','+Math.round(a.g+(b.g-a.g)*f)+','+Math.round(a.b+(b.b-a.b)*f)+')';}
+var cdom=[0,1];
+function colr(cpc){var t=cdom[1]>cdom[0]?(cpc-cdom[0])/(cdom[1]-cdom[0]):0;return heat(t);}
+function cohortCol(cpc){return heat(cpc/0.07);}
+
+/* scales */
+function lin(v,d0,d1,r0,r1){return r0+(v-d0)/(d1-d0)*(r1-r0);}
+function ticks(min,max,count){var span=max-min;if(span<=0)return[min];var s0=span/count;var mag=Math.pow(10,Math.floor(Math.log10(s0)));var nrm=s0/mag;var step=(nrm<1.5?1:nrm<3?2:nrm<7?5:10)*mag;var start=Math.ceil(min/step)*step;var out=[];for(var v=start;v<=max+step*1e-9;v+=step)out.push(v);return out;}
+
+/* squarified treemap */
+function worst(areas,side,s){var mx=-Infinity,mn=Infinity;for(var i=0;i<areas.length;i++){var a=areas[i];if(a>mx)mx=a;if(a<mn)mn=a;}var l2=side*side,s2=s*s;return Math.max(l2*mx/s2,s2/(l2*mn));}
+function squarify(items,X0,Y0,X1,Y1){
+  var ns=items.filter(function(d){return d.value>0;}).sort(function(a,b){return b.value-a.value;});
+  var tv=0;ns.forEach(function(n){tv+=n.value;});if(tv<=0)return;
+  var x0=X0,y0=Y0,x1=X1,y1=Y1;var k=((x1-x0)*(y1-y0))/tv;var i=0,N=ns.length;
+  while(i<N){
+    var remW=x1-x0,remH=y1-y0,side=Math.min(remW,remH);
+    var row=[],rowArea=0,best=Infinity,j=i;
+    while(j<N){
+      var a=ns[j].value*k;var areas=row.map(function(r){return r.area;});areas.push(a);
+      var w=worst(areas,side,rowArea+a);
+      if(row.length===0||w<=best){row.push({n:ns[j],area:a});rowArea+=a;best=w;j++;}else break;
+    }
+    var thick=rowArea/side;
+    if(remW<=remH){var cx=x0;row.forEach(function(it){var iw=it.area/thick;it.n.box={x0:cx,y0:y0,x1:cx+iw,y1:y0+thick};cx+=iw;});y0+=thick;}
+    else{var cy=y0;row.forEach(function(it){var ih=it.area/thick;it.n.box={x0:x0,y0:cy,x1:x0+thick,y1:cy+ih};cy+=ih;});x0+=thick;}
+    i=j;
+  }
+}
+
+/* ----------------------------- State ----------------------------- */
+var groupBy='type', sizeKey='contracts', view='treemap';
+function currentData(){return groupBy==='industry'?INDUSTRY:CONTRACT_TYPE;}
+function groupNoun(){return groupBy==='industry'?'industries':'contract types';}
+
+function setColor(){
+  var data=currentData();var lo=minOf(data,function(d){return d.cpc;}),hi=maxOf(data,function(d){return d.cpc;});
+  cdom=[lo,hi];
+  document.getElementById('legend-lo').textContent=fP(lo);
+  document.getElementById('legend-hi').textContent=fP(hi);
+}
+
+/* --------------------------- Tooltip ----------------------------- */
+var tip=document.getElementById('tip');
+function tipShow(e,html){tip.innerHTML=html;tip.style.opacity=1;tip.style.transform='translateY(0)';tipMove(e);}
+function tipMove(e){var pad=14,w=tip.offsetWidth,h=tip.offsetHeight;var x=e.clientX+pad,y=e.clientY+pad;if(x+w>window.innerWidth-8)x=e.clientX-w-pad;if(y+h>window.innerHeight-8)y=e.clientY-h-pad;tip.style.left=x+'px';tip.style.top=y+'px';}
+function tipHide(){tip.style.opacity=0;tip.style.transform='translateY(4px)';}
+function itemTip(d){
+  return '<div class="t-name"><span class="t-dot" style="background:'+colr(d.cpc)+'"></span>'+esc(d.name)+'</div>'+
+    '<div class="t-line"><span>Contracts</span><b class="mono">'+fI(d.contracts)+'</b></div>'+
+    '<div class="t-line"><span>Total issues</span><b class="mono">'+fI(d.issues)+'</b></div>'+
+    '<div class="t-line"><span>Issues / contract</span><b class="mono">'+fP(d.ipc)+'</b></div>'+
+    '<div class="t-line crit"><span>Critical issues</span><b class="mono">'+fI(d.critical)+'</b></div>'+
+    '<div class="t-line crit"><span>Critical / contract</span><b class="mono">'+fP(d.cpc)+'</b></div>';
+}
+
+/* --------------------------- Static sidebar ---------------------- */
+document.getElementById('meta-count').textContent=fI(T.contracts);
+(function(){
+  var stats=[
+    {v:fI(T.contracts),k:'Contracts reviewed'},
+    {v:fI(T.issues),k:'Total issues found'},
+    {v:fP(T.ipc),k:'Avg issues / contract'},
+    {v:fI(T.critical),k:'Critical issues'},
+    {v:fP(T.cpc),k:'Avg critical rate',accent:true}
+  ];
+  document.getElementById('stat-grid').innerHTML=stats.map(function(s){
+    return '<div class="stat"><div class="v '+(s.accent?'accent':'')+' mono">'+s.v+'</div><div class="k">'+s.k+'</div></div>';
+  }).join('');
+})();
+
+/* histogram */
+(function renderHist(){
+  var W=260,H=92,padL=4,padR=4,padT=6,padB=18,innerW=W-padL-padR,innerH=H-padT-padB;
+  var slot=innerW/DIST.length,bw=slot*0.74,maxP=maxOf(DIST,function(d){return d.pct;});
+  var s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">';
+  DIST.forEach(function(d,i){
+    var hh=d.pct/maxP*innerH;var x=padL+i*slot+(slot-bw)/2;var y=padT+innerH-hh;var col=heat(i/(DIST.length-1));
+    s+='<rect class="hbar" data-n="'+i+'" x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(hh,1.5)+'" rx="1.5" fill="'+col+'"/>';
+    s+='<text class="hlab" x="'+(x+bw/2)+'" y="'+(H-6)+'" text-anchor="middle">'+d.n+'</text>';
+  });
+  s+='</svg>';
+  var cont=document.getElementById('hist');cont.innerHTML=s;
+  cont.querySelectorAll('.hbar').forEach(function(el){
+    var d=DIST[+el.getAttribute('data-n')];
+    el.addEventListener('mouseenter',function(e){tipShow(e,'<div class="t-name">'+d.n+' issue'+(d.n===1?'':'s')+' / contract</div><div class="t-line"><span>Contracts</span><b class="mono">'+fI(d.contracts)+'</b></div><div class="t-line"><span>Share</span><b class="mono">'+fP(d.pct)+'</b></div>');});
+    el.addEventListener('mousemove',tipMove);el.addEventListener('mouseleave',tipHide);
+  });
+})();
+
+/* signal vs noise */
+(function renderCats(){
+  document.getElementById('cat-total-a').textContent=fI(T.issues);
+  document.getElementById('cat-total-b').textContent=fI(T.critical);
+  function seg(c,kind){var w=(kind==='a'?c.share:c.critShare)*100;return '<span class="catseg" data-cat="'+c.key+'" style="flex-basis:'+w+'%;background:'+CAT_COLORS[c.key]+'"></span>';}
+  document.getElementById('catbar-a').innerHTML=CATEGORIES.map(function(c){return seg(c,'a');}).join('');
+  document.getElementById('catbar-b').innerHTML=CATEGORIES.map(function(c){return seg(c,'b');}).join('');
+  document.getElementById('cat-legend').innerHTML=CATEGORIES.map(function(c){return '<span class="cat-leg"><span class="d" style="background:'+CAT_COLORS[c.key]+'"></span>'+c.name+'</span>';}).join('');
+  var typo=CATEGORIES[0],sub=CATEGORIES[1];
+  document.getElementById('cat-take').innerHTML='Typos are <b>'+fP(typo.share)+'</b> of all findings but only <b>'+fP(typo.critShare)+'</b> of the critical ones. <b>'+fP(sub.critShare)+'</b> of critical issues are substantive.';
+  document.querySelectorAll('.catseg').forEach(function(seg){
+    var key=seg.getAttribute('data-cat');var c=CATEGORIES.filter(function(x){return x.key===key;})[0];
+    seg.addEventListener('mouseenter',function(e){tipShow(e,'<div class="t-name"><span class="t-dot" style="background:'+CAT_COLORS[c.key]+'"></span>'+c.name+'</div><div class="t-line"><span>Total issues</span><b class="mono">'+fI(c.issues)+'</b></div><div class="t-line"><span>Share of findings</span><b class="mono">'+fP(c.share)+'</b></div><div class="t-line crit"><span>Critical</span><b class="mono">'+fI(c.critical)+'</b></div><div class="t-line crit"><span>Share of critical</span><b class="mono">'+fP(c.critShare)+'</b></div>');});
+    seg.addEventListener('mousemove',tipMove);seg.addEventListener('mouseleave',tipHide);
+  });
+})();
+
+/* cohort */
+(function renderCohort(){
+  var html=COHORTS.map(function(c){
+    return '<div class="cohort-row"><span class="cohort-name"><span class="cohort-dot" style="background:'+cohortCol(c.cpc)+'"></span>'+c.name+
+      '<span class="cohort-sub">'+fI(c.contracts)+' · '+fP(c.ipc)+' iss/ct</span></span><span class="cohort-big mono">'+fP(c.cpc)+'</span></div>';
+  }).join('');
+  var mult=(COHORTS[1].cpc/COHORTS[0].cpc).toFixed(1);
+  document.getElementById('cohort').innerHTML=html+'<div class="cohort-take">Contracts from the <b>Top 100</b> companies carry roughly <b>'+mult+'× fewer</b> critical defects per contract than the rest.</div>';
+})();
+
+document.getElementById('legend-bar').style.background='linear-gradient(90deg, '+HEAT_HEX.join(',')+')';
+
+/* --------------------------- Breakdown --------------------------- */
+function renderBreakdown(){
+  var data=currentData();
+  var sorted=data.slice().sort(function(a,b){return b.cpc-a.cpc;});
+  var list=groupBy==='type'?sorted.slice(0,10):sorted;
+  var max=maxOf(data,function(d){return d.cpc;})||1;
+  document.getElementById('bd-label').innerHTML=groupBy==='type'
+    ?'Highest critical-defect rate<span class="section-sub">top 10 of 25</span>'
+    :'Critical-defect rate by industry';
+  document.getElementById('breakdown').innerHTML=list.map(function(d){
+    return '<div class="bd-row" data-name="'+esc(d.name)+'" title="'+esc(d.name)+'">'+
+      '<span class="bd-sq" style="background:'+colr(d.cpc)+'"></span>'+
+      '<span class="bd-name">'+esc(d.name)+'</span>'+
+      '<span class="bd-track"><span class="bd-fill" style="width:'+(d.cpc/max*100).toFixed(0)+'%;background:'+colr(d.cpc)+'"></span></span>'+
+      '<span class="bd-val mono">'+fP(d.cpc)+'</span></div>';
+  }).join('');
+  document.querySelectorAll('.bd-row').forEach(function(row){
+    var nm=row.getAttribute('data-name');
+    row.addEventListener('mouseenter',function(){document.querySelectorAll('.cell').forEach(function(c){if(c.getAttribute('data-name')===nm)c.classList.add('hl');else c.classList.add('dim');});});
+    row.addEventListener('mouseleave',function(){document.querySelectorAll('.cell').forEach(function(c){c.classList.remove('hl');c.classList.remove('dim');});});
+  });
+}
+
+/* --------------------------- Treemap ----------------------------- */
+var tmEl=document.getElementById('treemap');
+var vp=document.getElementById('viewport');
+var cellMap={}, renderedGroup=null;
+
+function renderTreemap(){
+  var w=vp.clientWidth,h=vp.clientHeight;if(w<=0||h<=0)return;
+  var animateThis=(renderedGroup!==groupBy);
+  if(animateThis){tmEl.innerHTML='';cellMap={};renderedGroup=groupBy;}
+  var data=currentData();
+  var nodes=data.map(function(d){return {data:d,value:(d[sizeKey]||0),box:null};});
+  squarify(nodes,0,0,w,h);
+  var byName={};nodes.forEach(function(n){byName[n.data.name]=n;});
+  var gap=1.5, visible=[];
+  data.forEach(function(d){
+    var n=byName[d.name];
+    var cell=cellMap[d.name];
+    if(!cell){
+      cell=document.createElement('div');cell.className='cell';cell.setAttribute('data-name',d.name);
+      cell.addEventListener('mouseenter',function(e){tipShow(e,itemTip(d));});
+      cell.addEventListener('mousemove',tipMove);
+      cell.addEventListener('mouseleave',tipHide);
+      tmEl.appendChild(cell);cellMap[d.name]=cell;
+      if(animateThis)cell.style.opacity=0;
+    }
+    if(n.box){
+      var b=n.box,x=b.x0+gap,y=b.y0+gap,cw=(b.x1-b.x0)-2*gap,ch=(b.y1-b.y0)-2*gap;
+      cell.style.display='block';
+      cell.style.background=colr(d.cpc);
+      cell.style.left=x+'px';cell.style.top=y+'px';cell.style.width=Math.max(cw,0)+'px';cell.style.height=Math.max(ch,0)+'px';
+      var showMeta=ch>50&&cw>106, showName=ch>24&&cw>50;
+      cell.innerHTML=(showName?'<div class="c-name">'+esc(d.name)+'</div>':'')+
+        (showMeta?'<div class="c-m1 mono">'+d.critical+' critical · '+fP(d.cpc)+'</div><div class="c-m2 mono">'+fI(d.contracts)+' contracts · '+fP(d.ipc)+' issues</div>':'');
+      visible.push(cell);
+    } else {
+      cell.style.display='none';
+    }
+  });
+  if(animateThis){
+    requestAnimationFrame(function(){
+      visible.forEach(function(cell,i){
+        cell.style.transitionDelay=(i*16)+'ms';
+        cell.style.opacity=1;
+        (function(c){setTimeout(function(){c.style.transitionDelay='0ms';},650+i*16);})(cell);
+      });
+    });
+  }
+}
+
+/* --------------------------- Scatter ----------------------------- */
+function renderScatter(){
+  var W=vp.clientWidth,H=vp.clientHeight;if(W<=0||H<=0)return;
+  var data=currentData();
+  var m={t:28,r:30,b:52,l:62},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  var all=data.concat(COHORTS);
+  var xmin=minOf(all,function(d){return d.ipc;})*0.95, xmax=maxOf(all,function(d){return d.ipc;})*1.04;
+  var ymax=maxOf(all,function(d){return d.cpc;})*1.08, ymin=0;
+  function X(v){return m.l+lin(v,xmin,xmax,0,iw);}
+  function Y(v){return m.t+lin(v,ymin,ymax,ih,0);}
+  var vmax=maxOf(data,function(d){return d[sizeKey];})||1;
+  function rad(d){return Math.max(30*Math.sqrt((d[sizeKey]||0)/vmax),4);}
+
+  var s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  ticks(xmin,xmax,6).forEach(function(t){var px=X(t);s+='<line class="grid-line" x1="'+px+'" y1="'+m.t+'" x2="'+px+'" y2="'+(m.t+ih)+'"/>';});
+  ticks(ymin,ymax,6).forEach(function(t){var py=Y(t);s+='<line class="grid-line" x1="'+m.l+'" y1="'+py+'" x2="'+(m.l+iw)+'" y2="'+py+'"/>';});
+  s+='<line class="ref-line" x1="'+X(T.ipc)+'" y1="'+m.t+'" x2="'+X(T.ipc)+'" y2="'+(m.t+ih)+'"/>';
+  s+='<line class="ref-line" x1="'+m.l+'" y1="'+Y(T.cpc)+'" x2="'+(m.l+iw)+'" y2="'+Y(T.cpc)+'"/>';
+  s+='<text class="tick-txt" x="'+(X(T.ipc)+5)+'" y="'+(m.t+12)+'">avg</text>';
+  s+='<text class="tick-txt" x="'+(m.l+iw-4)+'" y="'+(Y(T.cpc)-5)+'" text-anchor="end">avg</text>';
+  s+='<line class="axis-line" x1="'+m.l+'" y1="'+(m.t+ih)+'" x2="'+(m.l+iw)+'" y2="'+(m.t+ih)+'"/>';
+  s+='<line class="axis-line" x1="'+m.l+'" y1="'+m.t+'" x2="'+m.l+'" y2="'+(m.t+ih)+'"/>';
+  ticks(xmin,xmax,6).forEach(function(t){s+='<text class="tick-txt" x="'+X(t)+'" y="'+(m.t+ih+18)+'" text-anchor="middle">'+fP(t)+'</text>';});
+  ticks(ymin,ymax,6).forEach(function(t){s+='<text class="tick-txt" x="'+(m.l-10)+'" y="'+(Y(t)+3.5)+'" text-anchor="end">'+fP(t)+'</text>';});
+  s+='<text class="axis-title" x="'+(m.l+iw/2)+'" y="'+(m.t+ih+42)+'" text-anchor="middle">Issues per contract  &#8594;</text>';
+  s+='<text class="axis-title" transform="rotate(-90)" x="'+(-(m.t+ih/2))+'" y="18" text-anchor="middle">Critical-defect rate  &#8594;</text>';
+
+  COHORTS.forEach(function(d,i){var cx=X(d.ipc),cy=Y(d.cpc),rr=9;
+    s+='<polygon class="bench" data-b="'+i+'" points="'+cx+','+(cy-rr)+' '+(cx+rr)+','+cy+' '+cx+','+(cy+rr)+' '+(cx-rr)+','+cy+'" fill="none" stroke="#c9d2d6" stroke-width="1.4" stroke-dasharray="2 2"/>';
+    s+='<text class="pt-label" x="'+cx+'" y="'+(cy-13)+'" text-anchor="middle" fill="#c9d2d6">'+esc(d.name)+'</text>';
+  });
+  var showLabels=data.length<=12;
+  data.forEach(function(d,i){var cx=X(d.ipc),cy=Y(d.cpc),rr=rad(d);
+    s+='<circle class="pt-c" data-i="'+i+'" cx="'+cx+'" cy="'+cy+'" r="'+rr+'" fill="'+colr(d.cpc)+'" fill-opacity="0.88" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>';
+    if(showLabels){var lbl=esc(d.name.length>20?d.name.split(/[ ,&]/)[0]:d.name);s+='<text class="pt-label" x="'+cx+'" y="'+(cy-rr-5)+'" text-anchor="middle">'+lbl+'</text>';}
+  });
+  s+='</svg>';
+  var cont=document.getElementById('scatter');cont.innerHTML=s;
+  cont.querySelectorAll('.pt-c').forEach(function(el){
+    var d=data[+el.getAttribute('data-i')];
+    el.addEventListener('mouseenter',function(e){tipShow(e,itemTip(d));});el.addEventListener('mousemove',tipMove);el.addEventListener('mouseleave',tipHide);
+  });
+  cont.querySelectorAll('.bench').forEach(function(el){
+    var d=COHORTS[+el.getAttribute('data-b')];
+    el.addEventListener('mouseenter',function(e){tipShow(e,itemTip(d));});el.addEventListener('mousemove',tipMove);el.addEventListener('mouseleave',tipHide);
+  });
+}
+
+/* --------------------------- Controls ---------------------------- */
+function updateMeta(){document.getElementById('meta-line1').textContent=currentData().length+' '+groupNoun()+' analyzed';}
+function updateHint(){
+  var noun=groupBy==='industry'?'industry':'contract type';
+  var sizeWord=sizeKey==='contracts'?'number of contracts reviewed':(sizeKey==='issues'?'total issues found':'number of critical issues');
+  var el=document.getElementById('readbar');
+  if(view==='treemap'){
+    el.innerHTML='Each tile is one <b>'+noun+'</b>. Tile <b>size</b> = '+sizeWord+'. Tile <b>color</b> = <b>critical-defect rate</b> — the share of those contracts that contained a critical defect (so a big, pale tile is common but clean; a small red tile is rare but high-risk).';
+  } else {
+    el.innerHTML='Each bubble is one <b>'+noun+'</b>. <b>X</b> = issues per contract, <b>Y</b> = critical-defect rate, <b>bubble size</b> = '+sizeWord+'. Dashed diamonds mark the Top&nbsp;100 vs. Rest benchmarks.';
+  }
+}
+function renderActive(){if(view==='treemap')renderTreemap();else renderScatter();}
+
+function setView(v){
+  view=v;
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.getAttribute('data-view')===v);});
+  tmEl.style.display=v==='treemap'?'block':'none';
+  document.getElementById('scatter').style.display=v==='treemap'?'none':'block';
+  tipHide();updateHint();renderActive();
+}
+document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){setView(t.getAttribute('data-view'));});});
+document.querySelectorAll('#group-seg button').forEach(function(b){b.addEventListener('click',function(){
+  document.querySelectorAll('#group-seg button').forEach(function(x){x.classList.remove('active');});
+  b.classList.add('active');groupBy=b.getAttribute('data-group');
+  setColor();updateMeta();updateHint();renderBreakdown();renderActive();
+});});
+document.querySelectorAll('#size-seg button').forEach(function(b){b.addEventListener('click',function(){
+  document.querySelectorAll('#size-seg button').forEach(function(x){x.classList.remove('active');});
+  b.classList.add('active');sizeKey=b.getAttribute('data-size');updateHint();renderActive();
+});});
+
+/* --------------------------- Resize / init ----------------------- */
+var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(renderActive,120);});
+setColor();updateMeta();updateHint();renderBreakdown();
+requestAnimationFrame(renderTreemap);
+</script>
+</body>
+</html>
